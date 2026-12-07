@@ -22,7 +22,12 @@ import {
 } from "./filter-bar"
 import { Overview } from "./overview"
 import { DEFAULT_QUEUE, Queue, type QueueFilters } from "./queue"
-import { fmt, isOpen } from "./shared"
+import { useStored } from "@/lib/use-stored"
+
+import { fmt, isOpen, startsUnread } from "./shared"
+
+const READ_KEY = "feedback-read"
+const NONE_READ: Record<string, boolean> = {}
 
 export function FeedbackDashboard() {
   const [items, setItems] = React.useState<FeedbackItem[]>(FEEDBACK)
@@ -81,9 +86,19 @@ export function FeedbackDashboard() {
   const channels: Channel[] =
     channel === "all" ? (Object.keys(CHANNELS) as Channel[]) : [channel]
 
+  // Read state is per reviewer, so it lives in this browser, not on the item
+  const [readMap, setReadMap] = useStored(READ_KEY, NONE_READ)
+  const setRead = (id: string, read: boolean) =>
+    setReadMap({ ...readMap, [id]: read })
+  const isUnread = React.useCallback(
+    (i: FeedbackItem) => (i.id in readMap ? !readMap[i.id] : startsUnread(i)),
+    [readMap],
+  )
+
   const open = (id: string) => {
     setOpenId(id)
     setSheetOpen(true)
+    setRead(id, true)
   }
   const update = (id: string, patch: Partial<FeedbackItem>) =>
     setItems((prev) => prev.map((i) => (i.id === id ? { ...i, ...patch } : i)))
@@ -131,7 +146,6 @@ export function FeedbackDashboard() {
               volume={volume}
               channels={channels}
               langs={langs}
-              period={period}
               onOpenQueue={(preset, lang) => {
                 setQueue({ ...DEFAULT_QUEUE, status: "all", ...preset })
                 if (lang) setFilters({ ...filters, langs: [lang] })
@@ -146,6 +160,7 @@ export function FeedbackDashboard() {
               filters={queue}
               setFilters={setQueue}
               onOpen={open}
+              isUnread={isUnread}
             />
           </TabsContent>
         </Tabs>
@@ -161,6 +176,10 @@ export function FeedbackDashboard() {
         open={sheetOpen}
         onOpenChange={setSheetOpen}
         onUpdate={update}
+        onMarkUnread={(id) => {
+          setRead(id, false)
+          setSheetOpen(false)
+        }}
       />
     </div>
   )

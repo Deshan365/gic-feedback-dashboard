@@ -42,7 +42,6 @@ import {
 } from "@/lib/data"
 import { cn } from "@/lib/utils"
 
-import type { Period } from "./filter-bar"
 import { HoverInfo, InfoRows, InfoText } from "./hover-info"
 import type { QueueFilters } from "./queue"
 import { TrendCard } from "./trend-card"
@@ -85,7 +84,6 @@ export function Overview({
   volume,
   channels,
   langs,
-  period,
   onOpenQueue,
 }: {
   items: FeedbackItem[]
@@ -93,7 +91,6 @@ export function Overview({
   volume: DailyVolume[]
   channels: Channel[]
   langs: Lang[]
-  period: Period
   onOpenQueue: OpenQueue
 }) {
   const answers = volume.reduce((s, v) => s + v.answers, 0)
@@ -151,21 +148,20 @@ export function Overview({
               />
             </Stat>
             <Stat
-              label="Open for review"
+              label="To review"
               value={fmt(open.length)}
-              hint="Not helpful, New or In review"
+              hint="Not helpful, no decision yet"
               emphasis={open.length > 0}
             >
               <InfoText>
-                Not-helpful feedback from this period that nobody has finished
-                with yet.
+                Not-helpful feedback from this period that nobody has decided on
+                yet: not sent to a department, fixed or closed.
               </InfoText>
               <InfoRows
                 rows={[
-                  ["New", fmt(open.filter((i) => i.status === "new").length)],
                   [
-                    "In review",
-                    fmt(open.filter((i) => i.status === "review").length),
+                    "Cause already set",
+                    fmt(open.filter((i) => i.cause).length),
                   ],
                   [
                     NO_SOURCE,
@@ -184,13 +180,7 @@ export function Overview({
           as an accuracy score.
         </p>
 
-        <TrendCard
-          key={`${+period.from}-${+period.to}`}
-          items={items}
-          channels={channels}
-          period={period}
-          answers={answers}
-        />
+        <TrendCard items={items} channels={channels} />
 
         <div className="grid gap-6 lg:grid-cols-3">
           <ReasonsCard
@@ -432,7 +422,7 @@ function DepartmentsCard({
               <TableHead className="text-right">Rated</TableHead>
               <TableHead className="text-right">Not helpful</TableHead>
               <TableHead>Top reason</TableHead>
-              <TableHead className="text-right">Open</TableHead>
+              <TableHead className="text-right">To review</TableHead>
               <TableHead className="pr-6">
                 <span className="sr-only">Action</span>
               </TableHead>

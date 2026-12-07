@@ -5,9 +5,16 @@ export type Channel = "sewa" | "web" | "voice"
 export type Rating = "up" | "down"
 export type Reason = "wrong" | "unclear" | "personal" | "not-asked" | "other"
 export type Lang = "en" | "si" | "ta"
-export type Status = "new" | "review" | "sent" | "fixed" | "no-action"
+/** "new" is shown as "To review": nobody has decided what to do yet. */
+export type Status = "new" | "sent" | "fixed" | "no-action"
 export type Cause =
-  "missing" | "outdated" | "retrieval" | "wording" | "language" | "none"
+  | "missing"
+  | "outdated"
+  | "retrieval"
+  | "wording"
+  | "language"
+  | "other"
+  | "none"
 
 export const CHANNELS: Record<
   Channel,
@@ -45,11 +52,10 @@ export const LANGS: Record<Lang, string> = {
 }
 
 export const STATUSES: Record<Status, string> = {
-  new: "New",
-  review: "In review",
+  new: "To review",
   sent: "Sent to department",
   fixed: "Fixed",
-  "no-action": "No action",
+  "no-action": "No action needed",
 }
 
 export const CAUSES: Record<Cause, string> = {
@@ -58,6 +64,7 @@ export const CAUSES: Record<Cause, string> = {
   retrieval: "Right content, not retrieved",
   wording: "Answer wording",
   language: "Language handling",
+  other: "Other",
   none: "Not an issue",
 }
 
@@ -645,7 +652,7 @@ function splitVolume(start: Date, channel: Channel, answers: number) {
         }
         const question = pick(topic.questions[lang])
         const ageDays = (TODAY.getTime() - created.getTime()) / 86400000
-        let status: Status = "new"
+        let status: Status | "review" = "new"
         if (rating === "down") {
           if (ageDays > 21)
             status = weighted({
@@ -702,7 +709,7 @@ function splitVolume(start: Date, channel: Channel, answers: number) {
                   answer: shortAnswer,
                 }))
               : undefined,
-          status,
+          status: status === "review" ? "new" : status,
           cause,
           replaced:
             rand() < 0.04

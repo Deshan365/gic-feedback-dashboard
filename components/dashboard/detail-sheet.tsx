@@ -141,13 +141,30 @@ export function DetailSheet({
   open,
   onOpenChange,
   onUpdate,
+  onMarkUnread,
 }: {
   item: FeedbackItem | undefined
   open: boolean
   onOpenChange: (o: boolean) => void
   onUpdate: (id: string, patch: Partial<FeedbackItem>) => void
+  onMarkUnread: (id: string) => void
 }) {
+  // A not-helpful item needs a cause before anything else can happen to it
+  const [missingCauseFor, setMissingCauseFor] = React.useState<string | null>(
+    null,
+  )
+  const causeRef = React.useRef<HTMLButtonElement>(null)
   if (!item) return null
+  const needsCause = item.rating === "down" && !item.cause
+  const causeError = needsCause && missingCauseFor === item.id
+  const decide = (patch: Partial<FeedbackItem>) => {
+    if (needsCause) {
+      setMissingCauseFor(item.id)
+      causeRef.current?.focus()
+      return
+    }
+    onUpdate(item.id, patch)
+  }
   const topic = TOPIC_BY_ID[item.topicId]
   const dept = deptOf(item)
   const langMismatch = item.answerLang !== item.lang
@@ -337,9 +354,7 @@ export function DetailSheet({
                     label: STATUSES[s],
                   }))}
                   value={item.status}
-                  onValueChange={(v) =>
-                    onUpdate(item.id, { status: v as Status })
-                  }
+                  onValueChange={(v) => decide({ status: v as Status })}
                 >
                   <SelectTrigger className="w-full">
                     <SelectValue />
@@ -360,26 +375,25 @@ export function DetailSheet({
                   Cause (reviewer&apos;s call)
                 </span>
                 <Select
-                  items={[
-                    { value: "unset", label: "Not classified yet" },
-                    ...(Object.keys(CAUSES) as Cause[]).map((c) => ({
-                      value: c,
-                      label: CAUSES[c],
-                    })),
-                  ]}
-                  value={item.cause ?? "unset"}
+                  items={(Object.keys(CAUSES) as Cause[]).map((c) => ({
+                    value: c,
+                    label: CAUSES[c],
+                  }))}
+                  value={item.cause ?? null}
                   onValueChange={(v) =>
-                    onUpdate(item.id, {
-                      cause: v === "unset" ? undefined : (v as Cause),
-                    })
+                    v && onUpdate(item.id, { cause: v as Cause })
                   }
                 >
-                  <SelectTrigger className="w-full">
-                    <SelectValue />
+                  <SelectTrigger
+                    ref={causeRef}
+                    className="w-full"
+                    aria-invalid={causeError || undefined}
+                    aria-describedby={causeError ? "cause-error" : undefined}
+                  >
+                    <SelectValue placeholder="Select a cause" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
-                      <SelectItem value="unset">Not classified yet</SelectItem>
                       {(Object.keys(CAUSES) as Cause[]).map((c) => (
                         <SelectItem key={c} value={c}>
                           {CAUSES[c]}
@@ -390,10 +404,26 @@ export function DetailSheet({
                 </Select>
               </label>
             </div>
+            {causeError && (
+              <p
+                id="cause-error"
+                role="alert"
+                className="text-destructive text-sm font-medium"
+              >
+                Select a cause before you change the status, send this to the
+                department or close it.
+              </p>
+            )}
             <p className="text-muted-foreground text-xs">
               The citizen&apos;s reason says what they felt. The cause says what
               actually went wrong, so fixes go to the right team.
             </p>
+            {item.cause === "other" && !item.reviewNote && (
+              <p className="text-muted-foreground text-xs">
+                You picked Other. Say what went wrong in the note, so the list
+                of causes can grow if the same thing keeps coming up.
+              </p>
+            )}
             <ReviewNote
               key={item.id}
               value={item.reviewNote ?? ""}
@@ -413,11 +443,21 @@ export function DetailSheet({
 
         <SheetFooter className="flex-row justify-end gap-2 border-t">
           <Button
+            variant="ghost"
+            className="mr-auto"
+            onClick={() => onMarkUnread(item.id)}
+          >
+            Mark as unread
+          </Button>
+          <Button
             variant="outline"
             onClick={() =>
-              onUpdate(item.id, {
+              decide({
                 status: "no-action",
-                cause: item.cause ?? "none",
+                // A helpful rating needs no cause, so record it as not an issue
+                ...(item.rating === "up" && !item.cause
+                  ? { cause: "none" as const }
+                  : {}),
               })
             }
             disabled={item.status === "no-action"}
@@ -425,7 +465,7 @@ export function DetailSheet({
             No action needed
           </Button>
           <Button
-            onClick={() => onUpdate(item.id, { status: "sent" })}
+            onClick={() => decide({ status: "sent" })}
             disabled={
               item.status === "sent" ||
               item.rating === "up" ||

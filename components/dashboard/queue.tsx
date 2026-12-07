@@ -48,6 +48,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { useStored } from "@/lib/use-stored"
 import { cn } from "@/lib/utils"
 import {
   CHANNELS,
@@ -72,8 +73,9 @@ export interface QueueFilters {
   reason: Reason | "all" | "none"
   dept: string | "all"
   topicId: string | "all"
-  status: Status | "all" | "open"
+  status: Status | "all"
   hasComment: boolean
+  unread: boolean
   q: string
 }
 
@@ -82,13 +84,15 @@ export const DEFAULT_QUEUE: QueueFilters = {
   reason: "all",
   dept: "all",
   topicId: "all",
-  status: "open",
+  status: "new",
   hasComment: false,
+  unread: false,
   q: "",
 }
 
 const PAGE_SIZES = [10, 20, 50, 100]
 const HIDDEN_KEY = "queue-hidden-columns"
+const NONE_HIDDEN: string[] = []
 
 /** Always with the year: the data runs across more than one year. */
 const day = (iso: string) =>
@@ -103,6 +107,7 @@ const STATUS_ORDER = Object.keys(STATUSES) as Status[]
 const text = (a: string, b: string) => a.localeCompare(b, "en")
 
 type Sort = { id: string; desc: boolean }
+type CellContext = { onOpen: (id: string) => void; unread: boolean }
 
 interface Column {
   id: string
@@ -116,7 +121,7 @@ interface Column {
   compare?: (a: FeedbackItem, b: FeedbackItem) => number
   hideable?: boolean
   srOnly?: boolean
-  cell: (i: FeedbackItem, onOpen: (id: string) => void) => React.ReactNode
+  cell: (i: FeedbackItem, ctx: CellContext) => React.ReactNode
 }
 
 const COLUMNS: Column[] = [
@@ -141,23 +146,33 @@ const COLUMNS: Column[] = [
   {
     id: "question",
     label: "Question and feedback",
-    cell: (i, onOpen) => (
+    cell: (i, { onOpen, unread }) => (
       <div className="flex min-w-0 flex-col gap-1">
-        <button
-          type="button"
-          title={i.question}
-          className="truncate text-left font-medium outline-none focus-visible:underline"
-          onClick={(e) => {
-            e.stopPropagation()
-            onOpen(i.id)
-          }}
-        >
-          {i.question}
-        </button>
-        <span className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
-          {i.reason && (
-            <span className="shrink-0">{REASONS[i.reason]}</span>
+        <div className="flex min-w-0 items-center gap-2">
+          {unread && (
+            <span
+              aria-hidden
+              className="bg-primary size-2 shrink-0 rounded-full"
+            />
           )}
+          <button
+            type="button"
+            title={i.question}
+            className={cn(
+              "truncate text-left outline-none focus-visible:underline",
+              unread ? "font-semibold" : "font-normal",
+            )}
+            onClick={(e) => {
+              e.stopPropagation()
+              onOpen(i.id)
+            }}
+          >
+            {unread && <span className="sr-only">Unread: </span>}
+            {i.question}
+          </button>
+        </div>
+        <span className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
+          {i.reason && <span className="shrink-0">{REASONS[i.reason]}</span>}
           {gaveNoReason(i) && <span className="shrink-0">{NO_REASON}</span>}
           {i.comment && (
             <>
@@ -220,7 +235,7 @@ const COLUMNS: Column[] = [
     width: "w-44",
     headClass: "pr-6",
     cellClass: "pr-6",
-    sortLabels: ["New first", "Closed first"],
+    sortLabels: ["To review first", "Closed first"],
     compare: (a, b) =>
       STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status),
     hideable: true,
@@ -315,9 +330,7 @@ function ViewOptions({
 }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        render={<Button variant="outline" size="sm" />}
-      >
+      <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
         <Settings2Icon data-icon="inline-start" />
         Columns
         {hidden.length > 0 && (
@@ -393,26 +406,23 @@ export function Queue({
   filters,
   setFilters,
   onOpen,
+  isUnread,
 }: {
   items: FeedbackItem[]
   filters: QueueFilters
   setFilters: (f: QueueFilters) => void
   onOpen: (id: string) => void
+  /** Per reviewer: cleared when this reviewer opens the item. */
+  isUnread: (i: FeedbackItem) => boolean
 }) {
+  const unreadCount = React.useMemo(
+    () => items.filter(isUnread).length,
+    [items, isUnread],
+  )
   const [page, setPage] = React.useState(0)
   const [pageSize, setPageSize] = React.useState(20)
   const [sort, setSort] = React.useState<Sort>(DEFAULT_SORT)
-  const [hidden, setHidden] = React.useState<string[]>([])
-  React.useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? "[]")
-      if (Array.isArray(saved)) setHidden(saved)
-    } catch {}
-  }, [])
-  const saveHidden = (h: string[]) => {
-    setHidden(h)
-    localStorage.setItem(HIDDEN_KEY, JSON.stringify(h))
-  }
+  const [hidden, saveHidden] = useStored(HIDDEN_KEY, NONE_HIDDEN)
   const [exportNote, setExportNote] = React.useState("")
   const set = (patch: Partial<QueueFilters>) => {
     setPage(0)
@@ -433,18 +443,9 @@ export function Queue({
       if (filters.topicId !== "all" && i.topicId !== filters.topicId)
         return false
       if (filters.dept !== "all" && deptOf(i) !== filters.dept) return false
-      if (
-        filters.status === "open" &&
-        !(i.status === "new" || i.status === "review")
-      )
-        return false
-      if (
-        filters.status !== "all" &&
-        filters.status !== "open" &&
-        i.status !== filters.status
-      )
-        return false
+      if (filters.status !== "all" && i.status !== filters.status) return false
       if (filters.hasComment && !i.comment) return false
+      if (filters.unread && !isUnread(i)) return false
       if (
         q &&
         !(
@@ -457,7 +458,7 @@ export function Queue({
         return false
       return true
     })
-  }, [items, filters])
+  }, [items, filters, isUnread])
 
   const sorted = React.useMemo(() => {
     const col = COLUMNS.find((c) => c.id === sort.id)
@@ -466,8 +467,7 @@ export function Queue({
     // Ties fall back to newest first so the order is stable
     return [...rows].sort(
       (a, b) =>
-        (sort.desc ? by(b, a) : by(a, b)) ||
-        text(b.createdAt, a.createdAt),
+        (sort.desc ? by(b, a) : by(a, b)) || text(b.createdAt, a.createdAt),
     )
   }, [rows, sort])
 
@@ -609,12 +609,11 @@ export function Queue({
           value={filters.status}
           onChange={(status) => set({ status })}
           options={[
-            { value: "open", label: "Open (New, In review)" },
-            { value: "all", label: "Any status" },
             ...(Object.keys(STATUSES) as Status[]).map((s) => ({
               value: s,
               label: STATUSES[s],
             })),
+            { value: "all", label: "Any status" },
           ]}
         />
         <label className="flex h-8 items-center gap-2 px-1 text-sm">
@@ -623,6 +622,16 @@ export function Queue({
             onCheckedChange={(c) => set({ hasComment: Boolean(c) })}
           />
           Has a comment
+        </label>
+        <label className="flex h-8 items-center gap-2 px-1 text-sm">
+          <Checkbox
+            checked={filters.unread}
+            onCheckedChange={(c) => set({ unread: Boolean(c) })}
+          />
+          Unread only
+          <span className="text-muted-foreground tabular-nums">
+            ({fmt(unreadCount)})
+          </span>
         </label>
         {filters.topicId !== "all" && (
           <Button
@@ -726,7 +735,7 @@ export function Queue({
                       key={c.id}
                       className={cn("h-16 py-2", c.cellClass)}
                     >
-                      {c.cell(i, onOpen)}
+                      {c.cell(i, { onOpen, unread: isUnread(i) })}
                     </TableCell>
                   ))}
                 </TableRow>
@@ -749,7 +758,10 @@ export function Queue({
               Rows per page
             </span>
             <Select
-              items={PAGE_SIZES.map((n) => ({ value: String(n), label: String(n) }))}
+              items={PAGE_SIZES.map((n) => ({
+                value: String(n),
+                label: String(n),
+              }))}
               value={String(pageSize)}
               onValueChange={(v) => {
                 setPage(0)

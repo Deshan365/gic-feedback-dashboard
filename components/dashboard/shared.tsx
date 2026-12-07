@@ -2,7 +2,6 @@
 
 import {
   CircleCheckIcon,
-  CircleDashedIcon,
   CircleDotIcon,
   CircleSlashIcon,
   SendIcon,
@@ -20,6 +19,7 @@ import {
   type Rating,
   STATUSES,
   type Status,
+  TODAY,
 } from "@/lib/data"
 
 export const pct = (n: number, d: number) =>
@@ -27,9 +27,13 @@ export const pct = (n: number, d: number) =>
 
 export const fmt = (n: number) => n.toLocaleString("en-LK")
 
-/** Not-helpful feedback nobody has dealt with yet. */
+/** Not-helpful feedback nobody has decided on yet. */
 export const isOpen = (i: FeedbackItem) =>
-  i.rating === "down" && (i.status === "new" || i.status === "review")
+  i.rating === "down" && i.status === "new"
+
+/** Sample data: not-helpful items from the last 3 days start unread. */
+export const startsUnread = (i: FeedbackItem) =>
+  isOpen(i) && TODAY.getTime() - new Date(i.createdAt).getTime() <= 3 * 86400000
 
 export function formatDate(iso: string, withTime = false) {
   const d = new Date(iso)
@@ -107,7 +111,6 @@ export function DeptTag({
 
 const statusIcon: Record<Status, typeof CircleDotIcon> = {
   new: CircleDotIcon,
-  review: CircleDashedIcon,
   sent: SendIcon,
   fixed: CircleCheckIcon,
   "no-action": CircleSlashIcon,
