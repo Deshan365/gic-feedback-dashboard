@@ -146,6 +146,7 @@ export function FeedbackDashboard() {
               volume={volume}
               channels={channels}
               langs={langs}
+              period={period}
               onOpenQueue={(preset, lang) => {
                 setQueue({ ...DEFAULT_QUEUE, status: "all", ...preset })
                 if (lang) setFilters({ ...filters, langs: [lang] })

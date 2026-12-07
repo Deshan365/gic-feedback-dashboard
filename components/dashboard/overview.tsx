@@ -42,6 +42,7 @@ import {
 } from "@/lib/data"
 import { cn } from "@/lib/utils"
 
+import type { Period } from "./filter-bar"
 import { HoverInfo, InfoRows, InfoText } from "./hover-info"
 import type { QueueFilters } from "./queue"
 import { TrendCard } from "./trend-card"
@@ -84,6 +85,7 @@ export function Overview({
   volume,
   channels,
   langs,
+  period,
   onOpenQueue,
 }: {
   items: FeedbackItem[]
@@ -91,6 +93,7 @@ export function Overview({
   volume: DailyVolume[]
   channels: Channel[]
   langs: Lang[]
+  period: Period
   onOpenQueue: OpenQueue
 }) {
   const answers = volume.reduce((s, v) => s + v.answers, 0)
@@ -180,7 +183,7 @@ export function Overview({
           as an accuracy score.
         </p>
 
-        <TrendCard items={items} channels={channels} />
+        <TrendCard items={items} channels={channels} period={period} />
 
         <div className="grid gap-6 lg:grid-cols-3">
           <ReasonsCard

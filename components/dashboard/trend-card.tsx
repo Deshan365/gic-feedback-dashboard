@@ -18,18 +18,23 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart"
-import { CHANNELS, type Channel, type FeedbackItem, TODAY } from "@/lib/data"
+import { CHANNELS, type Channel, type FeedbackItem } from "@/lib/data"
 
+import type { Period } from "./filter-bar"
 import { formatDate } from "./shared"
 
-/** The first version of this chart (30 Nov 2026), brought back on 7 Dec. */
+const WEEK = 7 * 86400000
+
+/** Not-helpful ratings each week, per channel: counts, not a rate. */
 export function TrendCard({
   items,
   channels,
+  period,
   className,
 }: {
   items: FeedbackItem[]
   channels: Channel[]
+  period: Period
   className?: string
 }) {
   const live = React.useMemo(
@@ -37,12 +42,14 @@ export function TrendCard({
     [channels],
   )
   const data = React.useMemo(() => {
-    // Rolling 7-day buckets ending today, so no partial weeks at either end
+    // 7-day weeks counted back from the end of the period. Only whole weeks
+    // are shown: a week the period only partly covers would look like a dip.
+    const end = +period.to
+    const whole = Math.floor((end - +period.from) / WEEK)
     const weeks = new Map<number, Record<string, number>>()
     for (const i of items) {
-      const k = Math.floor(
-        (TODAY.getTime() - new Date(i.createdAt).getTime()) / (7 * 86400000),
-      )
+      const k = Math.floor((end - +new Date(i.createdAt)) / WEEK)
+      if (k < 0 || k >= whole) continue
       const row = weeks.get(k) ?? {}
       row[`${i.channel}_n`] = (row[`${i.channel}_n`] ?? 0) + 1
       if (i.rating === "down")
@@ -52,22 +59,16 @@ export function TrendCard({
     return [...weeks.entries()]
       .sort(([a], [b]) => b - a)
       .map(([k, r]) => {
-        const end = new Date(TODAY.getTime() - k * 7 * 86400000)
+        // Labelled by the week's last day
+        const last = new Date(end - k * WEEK - 1)
         const out: Record<string, number | string> = {
-          week: formatDate(end.toISOString()),
+          week: formatDate(last.toISOString()),
         }
-        for (const c of live) {
-          const n = r[`${c}_n`] ?? 0
-          if (n >= 5) out[c] = Math.round(((r[`${c}_d`] ?? 0) / n) * 100)
-        }
+        // A channel with no ratings that week has no point, not a zero
+        for (const c of live) if (r[`${c}_n`]) out[c] = r[`${c}_d`] ?? 0
         return out
       })
-  }, [items, live])
-
-  // 0 to 80% as before, stretched to 100% only when a week goes above 80
-  const top = data.some((r) => live.some((c) => Number(r[c] ?? 0) > 80))
-    ? 100
-    : 80
+  }, [items, live, period])
 
   const config = Object.fromEntries(
     live.map((c) => [
@@ -79,10 +80,10 @@ export function TrendCard({
   return (
     <Card className={className}>
       <CardHeader>
-        <CardTitle>Not-helpful rate by week</CardTitle>
+        <CardTitle>Not-helpful ratings by week</CardTitle>
         <CardDescription>
-          Share of rated answers marked not helpful, per channel, by week
-          ending. Lower is better.
+          How many answers citizens marked not helpful each week, per channel,
+          by week ending. Lower is better.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -104,9 +105,7 @@ export function TrendCard({
                 tickLine={false}
                 axisLine={false}
                 width={40}
-                domain={[0, top]}
-                ticks={top === 100 ? [0, 25, 50, 75, 100] : [0, 20, 40, 60, 80]}
-                tickFormatter={(v) => `${v}%`}
+                allowDecimals={false}
               />
               <ChartTooltip
                 cursor={{ strokeDasharray: "3 3" }}
@@ -124,7 +123,7 @@ export function TrendCard({
                           {CHANNELS[name as Channel]?.label ?? name}
                         </span>
                         <span className="font-mono font-medium tabular-nums">
-                          {value}%
+                          {String(value)}
                         </span>
                       </div>
                     )}
