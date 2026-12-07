@@ -242,22 +242,9 @@ function Stat({
   )
 }
 
-/** "45 (38%)" with the reasons behind it one hover away. */
-function NotHelpful({
-  name,
-  down,
-  rated,
-}: {
-  name: string
-  down: FeedbackItem[]
-  rated: number
-}) {
-  const text = (
-    <>
-      {fmt(down.length)}{" "}
-      <span className="text-muted-foreground">({pct(down.length, rated)})</span>
-    </>
-  )
+/** A count, not a rate, with the reasons behind it one hover away. */
+function NotHelpful({ name, down }: { name: string; down: FeedbackItem[] }) {
+  const text = <>{fmt(down.length)}</>
   if (!down.length) return text
   return (
     <HoverInfo
@@ -267,10 +254,6 @@ function NotHelpful({
       trigger={text}
     >
       <InfoRows rows={reasonRows(down)} />
-      <InfoText>
-        {fmt(down.length)} of {fmt(rated)} ratings
-        {rated < 30 && ", a small number, so read it with care"}.
-      </InfoText>
     </HoverInfo>
   )
 }
@@ -525,7 +508,7 @@ function SummaryCells({
         {fmt(row.rated)}
       </TableCell>
       <TableCell className="text-right tabular-nums">
-        <NotHelpful name={name} down={row.down} rated={row.rated} />
+        <NotHelpful name={name} down={row.down} />
       </TableCell>
       <TableCell>{row.reason}</TableCell>
       <TableCell className="text-right tabular-nums">{fmt(row.open)}</TableCell>
@@ -593,11 +576,7 @@ function LanguageCard({
                   {fmt(r.rated)}
                 </TableCell>
                 <TableCell className="pr-6 text-right tabular-nums">
-                  <NotHelpful
-                    name={LANGS[r.lang]}
-                    down={r.down}
-                    rated={r.rated}
-                  />
+                  <NotHelpful name={LANGS[r.lang]} down={r.down} />
                 </TableCell>
               </TableRow>
             ))}
@@ -668,7 +647,6 @@ function ChannelCard({
                       <NotHelpful
                         name={CHANNELS[r.channel].label}
                         down={r.down}
-                        rated={r.rated}
                       />
                     </TableCell>
                   </>

@@ -28,7 +28,7 @@ node preview/build.mjs      # one self-contained HTML in preview/dist/
 
 - `components/dashboard/filter-bar.tsx`: date range, channel and languages, shared by both tabs
 - `components/dashboard/overview.tsx`: headline numbers, reasons, departments, language, channel
-- `components/dashboard/trend-card.tsx`: thumbs down as a share of ratings by day, week or month, with the typical range, events and ratings per point
+- `components/dashboard/trend-card.tsx`: not-helpful ratings by week, per channel, as counts
 - `components/dashboard/hover-info.tsx`: the detail behind a number (hover, tap or keyboard)
 - `components/dashboard/queue.tsx`: review queue with filters, search, CSV export
 - `components/dashboard/detail-sheet.tsx`: the full record for one piece of feedback, plus triage
