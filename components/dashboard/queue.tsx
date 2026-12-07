@@ -63,17 +63,27 @@ import {
   type Reason,
   STATUSES,
   type Status,
+  type Team,
+  TEAMS,
   TOPIC_BY_ID,
 } from "@/lib/data"
 
-import { ChannelTag, fmt, RatingMark, shortDept, StatusBadge } from "./shared"
+import {
+  ChannelTag,
+  fmt,
+  RatingMark,
+  reviewStatus,
+  shortDept,
+  StatusBadge,
+} from "./shared"
 
 export interface QueueFilters {
   rating: "all" | "up" | "down"
   reason: Reason | "all" | "none"
   dept: string | "all"
   topicId: string | "all"
-  status: Status | "all"
+  /** A status, or Flagged for one team: "flagged:content" */
+  status: Status | `flagged:${Team}` | "all"
   hasComment: boolean
   unread: boolean
   q: string
@@ -104,6 +114,11 @@ const day = (iso: string) =>
   })
 
 const STATUS_ORDER = Object.keys(STATUSES) as Status[]
+/** Helpful ratings with no review status sort after everything else. */
+const statusRank = (i: FeedbackItem) => {
+  const s = reviewStatus(i)
+  return s ? STATUS_ORDER.indexOf(s) : STATUS_ORDER.length
+}
 const text = (a: string, b: string) => a.localeCompare(b, "en")
 
 type Sort = { id: string; desc: boolean }
@@ -236,10 +251,9 @@ const COLUMNS: Column[] = [
     headClass: "pr-6",
     cellClass: "pr-6",
     sortLabels: ["To review first", "Closed first"],
-    compare: (a, b) =>
-      STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status),
+    compare: (a, b) => statusRank(a) - statusRank(b),
     hideable: true,
-    cell: (i) => <StatusBadge status={i.status} />,
+    cell: (i) => <StatusBadge status={reviewStatus(i)} team={i.team} />,
   },
 ]
 
@@ -388,7 +402,8 @@ function FilterSelect<T extends string>({
       <SelectTrigger size="sm" aria-label={label} className={className}>
         <SelectValue />
       </SelectTrigger>
-      <SelectContent>
+      {/* Grows past the trigger so longer options are not cut off */}
+      <SelectContent className="w-auto min-w-(--anchor-width)">
         <SelectGroup>
           {options.map((o) => (
             <SelectItem key={o.value} value={o.value}>
@@ -443,7 +458,11 @@ export function Queue({
       if (filters.topicId !== "all" && i.topicId !== filters.topicId)
         return false
       if (filters.dept !== "all" && deptOf(i) !== filters.dept) return false
-      if (filters.status !== "all" && i.status !== filters.status) return false
+      if (filters.status.startsWith("flagged:")) {
+        if (i.status !== "flagged" || `flagged:${i.team}` !== filters.status)
+          return false
+      } else if (filters.status !== "all" && reviewStatus(i) !== filters.status)
+        return false
       if (filters.hasComment && !i.comment) return false
       if (filters.unread && !isUnread(i)) return false
       if (
@@ -491,6 +510,7 @@ export function Queue({
       "question_en",
       "comment",
       "status",
+      "flagged_for",
       "cause",
       "review_note",
       "assistant_version",
@@ -509,7 +529,9 @@ export function Queue({
         i.question,
         i.questionEn,
         i.comment,
-        STATUSES[i.status],
+        reviewStatus(i) ? STATUSES[i.status] : "",
+        // A team picked but not yet flagged is not "flagged for"
+        i.team && i.status !== "new" ? TEAMS[i.team] : "",
         i.cause,
         i.reviewNote,
         i.assistantVersion,
@@ -609,10 +631,16 @@ export function Queue({
           value={filters.status}
           onChange={(status) => set({ status })}
           options={[
-            ...(Object.keys(STATUSES) as Status[]).map((s) => ({
-              value: s,
-              label: STATUSES[s],
-            })),
+            ...(Object.keys(STATUSES) as Status[]).flatMap((s) => [
+              { value: s, label: STATUSES[s] },
+              // Each team's own list sits under Flagged
+              ...(s === "flagged"
+                ? (Object.keys(TEAMS) as Team[]).map((t) => ({
+                    value: `flagged:${t}` as const,
+                    label: `Flagged: ${TEAMS[t]}`,
+                  }))
+                : []),
+            ]),
             { value: "all", label: "Any status" },
           ]}
         />

@@ -6,13 +6,17 @@ export type Rating = "up" | "down"
 export type Reason = "wrong" | "unclear" | "personal" | "not-asked" | "other"
 export type Lang = "en" | "si" | "ta"
 /** "new" is shown as "To review": nobody has decided what to do yet. */
-export type Status = "new" | "sent" | "fixed" | "no-action"
+export type Status = "new" | "flagged" | "fixed" | "no-action"
+/** The team a flagged item is waiting on. */
+export type Team = "content" | "developer"
 export type Cause =
   | "missing"
   | "outdated"
   | "retrieval"
   | "wording"
   | "language"
+  | "slow"
+  | "error"
   | "other"
   | "none"
 
@@ -53,9 +57,43 @@ export const LANGS: Record<Lang, string> = {
 
 export const STATUSES: Record<Status, string> = {
   new: "To review",
-  sent: "Sent to department",
+  flagged: "Flagged",
   fixed: "Fixed",
-  "no-action": "No action needed",
+  "no-action": "No fix needed",
+}
+
+export const TEAMS: Record<Team, string> = {
+  content: "Content team",
+  developer: "Developer team",
+}
+
+/**
+ * The causes each team picks from. The team is chosen first, so each list
+ * only holds what that team fixes. Other is in both; Not an issue is in
+ * neither, since closing an item needs no team.
+ */
+export const TEAM_CAUSES: Record<Team, Cause[]> = {
+  content: ["missing", "outdated", "other"],
+  developer: ["retrieval", "wording", "language", "slow", "error", "other"],
+}
+
+/** The team a cause belongs to, for the sample data. Other belongs to both. */
+export function teamFor(cause?: Cause): Team | undefined {
+  if (!cause || cause === "other") return undefined
+  return (Object.keys(TEAM_CAUSES) as Team[]).find((t) =>
+    TEAM_CAUSES[t].includes(cause),
+  )
+}
+
+/** One step in an item's review, newest last. */
+export interface HistoryEntry {
+  at: string // ISO
+  by: string
+  /** "moved" is a flagged item handed to the other team. */
+  action: "flagged" | "moved" | "fixed" | "no-action" | "reopened"
+  team?: Team
+  /** What changed, when marking it fixed. */
+  note?: string
 }
 
 export const CAUSES: Record<Cause, string> = {
@@ -64,6 +102,8 @@ export const CAUSES: Record<Cause, string> = {
   retrieval: "Right content, not retrieved",
   wording: "Answer wording",
   language: "Language handling",
+  slow: "Slow answer",
+  error: "Failed to answer or error",
   other: "Other",
   none: "Not an issue",
 }
@@ -374,8 +414,11 @@ export interface FeedbackItem {
   earlier?: { question: string; answer: string }[]
   status: Status
   cause?: Cause
-  /** The reviewer's own note. Goes with the item if it is sent on. */
+  /** The reviewer's own note. Goes with the item when it is flagged. */
   reviewNote?: string
+  /** The team picked in review. A flagged item is waiting on it. */
+  team?: Team
+  history?: HistoryEntry[]
   replaced?: { from: Rating; at: string }
   assistantVersion: string
   appVersion: string
@@ -521,6 +564,43 @@ export const EVENTS: { at: string; label: string; kind: EventKind }[] = [
 export const DAILY_VOLUME: DailyVolume[] = []
 export const FEEDBACK: FeedbackItem[] = []
 
+/**
+ * Sample review state. The generator's older statuses map onto today's:
+ * "sent" becomes Flagged for the team the cause points to, and every
+ * decision gets a history entry a few days after the feedback came in.
+ */
+function reviewOf(
+  status: Status | "sent" | "review",
+  cause: Cause | undefined,
+  rating: Rating,
+  created: Date,
+): Pick<FeedbackItem, "status" | "team" | "history" | "cause"> {
+  // Half-reviewed: a team and cause picked, nothing decided yet
+  if (status === "review" || status === "new")
+    return cause === "none"
+      ? { status: "new", cause: undefined }
+      : { status: "new", cause, team: teamFor(cause) }
+  if (rating === "up") return { status: "no-action" }
+  const day = (n: number) =>
+    new Date(
+      Math.min(created.getTime() + n * 86400000, TODAY.getTime()),
+    ).toISOString()
+  const by = "GovTech admin"
+  const team = teamFor(cause)
+  if (status === "no-action" || !team)
+    return {
+      status: "no-action",
+      history: [{ at: day(2), by, action: "no-action" }],
+    }
+  const flagged = { at: day(2), by, action: "flagged" as const, team }
+  if (status === "sent") return { status: "flagged", team, history: [flagged] }
+  return {
+    status: "fixed",
+    team,
+    history: [flagged, { at: day(9), by, action: "fixed" }],
+  }
+}
+
 const VOLUME_SHARE: Record<Lang, number> = { en: 0.64, si: 0.26, ta: 0.1 }
 
 function splitVolume(start: Date, channel: Channel, answers: number) {
@@ -652,7 +732,7 @@ function splitVolume(start: Date, channel: Channel, answers: number) {
         }
         const question = pick(topic.questions[lang])
         const ageDays = (TODAY.getTime() - created.getTime()) / 86400000
-        let status: Status | "review" = "new"
+        let status: Status | "sent" | "review" = "new"
         if (rating === "down") {
           if (ageDays > 21)
             status = weighted({
@@ -667,7 +747,7 @@ function splitVolume(start: Date, channel: Channel, answers: number) {
         } else {
           status = ageDays > 14 ? "no-action" : "new"
         }
-        // Nothing cited means no department to send it to
+        // In the sample, items that cited nothing were left waiting
         if (status === "sent" && topic.sources.length === 0) status = "review"
         let cause: Cause | undefined
         if (rating === "down" && status !== "new") {
@@ -709,8 +789,8 @@ function splitVolume(start: Date, channel: Channel, answers: number) {
                   answer: shortAnswer,
                 }))
               : undefined,
-          status: status === "review" ? "new" : status,
           cause,
+          ...reviewOf(status, cause, rating, created),
           replaced:
             rand() < 0.04
               ? {
@@ -739,6 +819,13 @@ function splitVolume(start: Date, channel: Channel, answers: number) {
         n++
       }
     }
+  }
+  // Sample only: give the two newer developer causes some items, without
+  // changing the random sequence the rest of the data comes from
+  for (const i of FEEDBACK) {
+    if (i.cause !== "wording" && i.cause !== "retrieval") continue
+    if (i.responseMs > 26000) i.cause = "slow"
+    else if (i.cause === "wording" && i.responseMs < 7500) i.cause = "error"
   }
   FEEDBACK.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 })()

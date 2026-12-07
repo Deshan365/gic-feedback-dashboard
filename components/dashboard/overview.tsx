@@ -154,7 +154,7 @@ export function Overview({
             >
               <InfoText>
                 Not-helpful feedback from this period that nobody has decided on
-                yet: not sent to a department, fixed or closed.
+                yet: not flagged for a team or closed.
               </InfoText>
               <InfoRows
                 rows={[

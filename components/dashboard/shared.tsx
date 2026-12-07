@@ -4,7 +4,7 @@ import {
   CircleCheckIcon,
   CircleDotIcon,
   CircleSlashIcon,
-  SendIcon,
+  FlagIcon,
   ThumbsDownIcon,
   ThumbsUpIcon,
 } from "lucide-react"
@@ -19,6 +19,7 @@ import {
   type Rating,
   STATUSES,
   type Status,
+  type Team,
   TODAY,
 } from "@/lib/data"
 
@@ -30,6 +31,14 @@ export const fmt = (n: number) => n.toLocaleString("en-LK")
 /** Not-helpful feedback nobody has decided on yet. */
 export const isOpen = (i: FeedbackItem) =>
   i.rating === "down" && i.status === "new"
+
+/**
+ * Helpful ratings need no decision, so they have no review status until
+ * someone acts on one (flags, closes or reopens it). Everything else shows
+ * its status.
+ */
+export const reviewStatus = (i: FeedbackItem): Status | null =>
+  i.rating === "up" && !i.history?.length ? null : i.status
 
 /** Sample data: not-helpful items from the last 3 days start unread. */
 export const startsUnread = (i: FeedbackItem) =>
@@ -111,13 +120,30 @@ export function DeptTag({
 
 const statusIcon: Record<Status, typeof CircleDotIcon> = {
   new: CircleDotIcon,
-  sent: SendIcon,
+  flagged: FlagIcon,
   fixed: CircleCheckIcon,
   "no-action": CircleSlashIcon,
 }
 
+const TEAM_SHORT: Record<Team, string> = {
+  content: "Content",
+  developer: "Developer",
+}
+
 /** Outline badge with an icon, so state never rests on fill colour alone. */
-export function StatusBadge({ status }: { status: Status }) {
+export function StatusBadge({
+  status,
+  team,
+}: {
+  status: Status | null
+  team?: Team
+}) {
+  if (status === null)
+    return (
+      <span className="text-muted-foreground" title="Helpful, no review needed">
+        –<span className="sr-only">No review needed</span>
+      </span>
+    )
   const Icon = statusIcon[status]
   const closed = status === "fixed" || status === "no-action"
   return (
@@ -130,7 +156,9 @@ export function StatusBadge({ status }: { status: Status }) {
       )}
     >
       <Icon aria-hidden className="text-muted-foreground" />
-      {STATUSES[status]}
+      {status === "flagged" && team
+        ? `Flagged: ${TEAM_SHORT[team]}`
+        : STATUSES[status]}
     </Badge>
   )
 }
