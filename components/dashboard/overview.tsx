@@ -46,6 +46,8 @@ import type { Period } from "./filter-bar"
 import { HoverInfo, InfoRows, InfoText } from "./hover-info"
 import type { QueueFilters } from "./queue"
 import { TrendCard } from "./trend-card"
+import { REVIEW } from "@/lib/features"
+
 import { fmt, isOpen, pct } from "./shared"
 
 type OpenQueue = (preset: Partial<QueueFilters>, lang?: Lang) => void
@@ -108,7 +110,12 @@ export function Overview({
     <TooltipProvider delay={120}>
       <div className="flex flex-col gap-6">
         <Card className="py-0">
-          <CardContent className="grid px-0 sm:grid-cols-3">
+          <CardContent
+            className={cn(
+              "grid px-0",
+              REVIEW ? "sm:grid-cols-3" : "sm:grid-cols-2",
+            )}
+          >
             <Stat
               label="Answers given"
               value={fmt(answers)}
@@ -136,8 +143,9 @@ export function Overview({
               hint="Answers citizens marked not helpful"
             >
               <InfoText>
-                Answers marked not helpful. Counted as soon as they come in,
-                reviewed or not.
+                {REVIEW
+                  ? "Answers marked not helpful. Counted as soon as they come in, reviewed or not."
+                  : "Answers marked not helpful. Counted as soon as they come in."}
               </InfoText>
               <InfoRows
                 rows={[
@@ -146,29 +154,31 @@ export function Overview({
                 ]}
               />
             </Stat>
-            <Stat
-              label="To review"
-              value={fmt(open.length)}
-              hint="Not helpful, no decision yet"
-              emphasis={open.length > 0}
-            >
-              <InfoText>
-                Not-helpful feedback from this period that nobody has decided on
-                yet: not flagged for a team or closed.
-              </InfoText>
-              <InfoRows
-                rows={[
-                  [
-                    "Cause already set",
-                    fmt(open.filter((i) => i.cause).length),
-                  ],
-                  [
-                    NO_SOURCE,
-                    fmt(open.filter((i) => deptOf(i) === NO_SOURCE).length),
-                  ],
-                ]}
-              />
-            </Stat>
+            {REVIEW && (
+              <Stat
+                label="To review"
+                value={fmt(open.length)}
+                hint="Not helpful, no decision yet"
+                emphasis={open.length > 0}
+              >
+                <InfoText>
+                  Not-helpful feedback from this period that nobody has decided
+                  on yet: not flagged for a team or closed.
+                </InfoText>
+                <InfoRows
+                  rows={[
+                    [
+                      "Cause already set",
+                      fmt(open.filter((i) => i.cause).length),
+                    ],
+                    [
+                      NO_SOURCE,
+                      fmt(open.filter((i) => deptOf(i) === NO_SOURCE).length),
+                    ],
+                  ]}
+                />
+              </Stat>
+            )}
           </CardContent>
         </Card>
 
@@ -404,7 +414,9 @@ function DepartmentsCard({
               <TableHead className="text-right">Rated</TableHead>
               <TableHead className="text-right">Not helpful</TableHead>
               <TableHead>Top reason</TableHead>
-              <TableHead className="text-right">To review</TableHead>
+              {REVIEW && (
+                <TableHead className="text-right">To review</TableHead>
+              )}
               <TableHead className="pr-6">
                 <span className="sr-only">Action</span>
               </TableHead>
@@ -472,7 +484,7 @@ function DepartmentsCard({
                 </React.Fragment>
               )
             })}
-            {rows.length === 0 && <NoRows span={6} />}
+            {rows.length === 0 && <NoRows span={REVIEW ? 6 : 5} />}
           </TableBody>
         </Table>
       </CardContent>
@@ -511,7 +523,11 @@ function SummaryCells({
         <NotHelpful name={name} down={row.down} />
       </TableCell>
       <TableCell>{row.reason}</TableCell>
-      <TableCell className="text-right tabular-nums">{fmt(row.open)}</TableCell>
+      {REVIEW && (
+        <TableCell className="text-right tabular-nums">
+          {fmt(row.open)}
+        </TableCell>
+      )}
       <TableCell className="pr-6 text-right">
         <Button
           variant="ghost"

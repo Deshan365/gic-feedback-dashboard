@@ -24,6 +24,8 @@ import { Overview } from "./overview"
 import { DEFAULT_QUEUE, Queue, type QueueFilters } from "./queue"
 import { useStored } from "@/lib/use-stored"
 
+import { REVIEW } from "@/lib/features"
+
 import { fmt, isOpen, startsUnread } from "./shared"
 
 const READ_KEY = "feedback-read"
@@ -103,7 +105,8 @@ export function FeedbackDashboard() {
   const update = (id: string, patch: Partial<FeedbackItem>) =>
     setItems((prev) => prev.map((i) => (i.id === id ? { ...i, ...patch } : i)))
 
-  const openCount = scoped.filter(isOpen).length
+  // With review parked, the tab counts unread items instead of To review
+  const openCount = scoped.filter(REVIEW ? isOpen : isUnread).length
 
   return (
     <div className="bg-muted/40 min-h-svh">

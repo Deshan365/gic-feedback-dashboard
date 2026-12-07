@@ -76,6 +76,7 @@ import {
   shortDept,
   StatusBadge,
 } from "./shared"
+import { REVIEW } from "@/lib/features"
 
 export interface QueueFilters {
   rating: "all" | "up" | "down"
@@ -94,7 +95,8 @@ export const DEFAULT_QUEUE: QueueFilters = {
   reason: "all",
   dept: "all",
   topicId: "all",
-  status: "new",
+  // With review parked there are no statuses to filter on
+  status: REVIEW ? "new" : "all",
   hasComment: false,
   unread: false,
   q: "",
@@ -139,123 +141,125 @@ interface Column {
   cell: (i: FeedbackItem, ctx: CellContext) => React.ReactNode
 }
 
-const COLUMNS: Column[] = [
-  {
-    id: "received",
-    label: "Received",
-    width: "w-32",
-    headClass: "pl-6",
-    cellClass: "text-muted-foreground pl-6 tabular-nums whitespace-nowrap",
-    sortLabels: ["Oldest first", "Newest first"],
-    compare: (a, b) => text(a.createdAt, b.createdAt),
-    cell: (i) => day(i.createdAt),
-  },
-  {
-    id: "rating",
-    label: "Rating",
-    width: "w-12",
-    srOnly: true,
-    hideable: true,
-    cell: (i) => <RatingMark rating={i.rating} />,
-  },
-  {
-    id: "question",
-    label: "Question and feedback",
-    cell: (i, { onOpen, unread }) => (
-      <div className="flex min-w-0 flex-col gap-1">
-        <div className="flex min-w-0 items-center gap-2">
-          {unread && (
-            <span
-              aria-hidden
-              className="bg-primary size-2 shrink-0 rounded-full"
-            />
-          )}
-          <button
-            type="button"
-            title={i.question}
-            className={cn(
-              "truncate text-left outline-none focus-visible:underline",
-              unread ? "font-semibold" : "font-normal",
-            )}
-            onClick={(e) => {
-              e.stopPropagation()
-              onOpen(i.id)
-            }}
-          >
-            {unread && <span className="sr-only">Unread: </span>}
-            {i.question}
-          </button>
-        </div>
-        <span className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
-          {i.reason && <span className="shrink-0">{REASONS[i.reason]}</span>}
-          {gaveNoReason(i) && <span className="shrink-0">{NO_REASON}</span>}
-          {i.comment && (
-            <>
-              {i.rating === "down" && <span aria-hidden>·</span>}
-              <MessageSquareTextIcon
-                className="size-3.5 shrink-0"
-                aria-label="Comment"
-              />
-              <span className="truncate" title={i.comment}>
-                {i.comment}
-              </span>
-            </>
-          )}
-          {i.rating === "up" && !i.comment && <span>No comment</span>}
-        </span>
-      </div>
-    ),
-  },
-  {
-    id: "dept",
-    label: "Department",
-    width: "w-56",
-    sortLabels: ["A to Z", "Z to A"],
-    compare: (a, b) => text(shortDept(deptOf(a)), shortDept(deptOf(b))),
-    hideable: true,
-    cell: (i) => {
-      const dept = deptOf(i)
-      return (
-        <span
-          title={dept}
-          className={cn("block truncate", dept === NO_SOURCE && "text-bad")}
-        >
-          {shortDept(dept)}
-        </span>
-      )
+const COLUMNS = (
+  [
+    {
+      id: "received",
+      label: "Received",
+      width: "w-32",
+      headClass: "pl-6",
+      cellClass: "text-muted-foreground pl-6 tabular-nums whitespace-nowrap",
+      sortLabels: ["Oldest first", "Newest first"],
+      compare: (a, b) => text(a.createdAt, b.createdAt),
+      cell: (i) => day(i.createdAt),
     },
-  },
-  {
-    id: "channel",
-    label: "Channel",
-    width: "w-36",
-    sortLabels: ["A to Z", "Z to A"],
-    compare: (a, b) =>
-      text(CHANNELS[a.channel].label, CHANNELS[b.channel].label),
-    hideable: true,
-    cell: (i) => <ChannelTag channel={i.channel} />,
-  },
-  {
-    id: "lang",
-    label: "Language",
-    width: "w-24",
-    sortLabels: ["A to Z", "Z to A"],
-    compare: (a, b) => text(LANGS[a.lang], LANGS[b.lang]),
-    hideable: true,
-    cell: (i) => LANGS[i.lang],
-  },
-  {
-    id: "status",
-    label: "Status",
-    width: "w-44",
-    headClass: "pr-6",
-    cellClass: "pr-6",
-    sortLabels: ["To review first", "Closed first"],
-    compare: (a, b) => statusRank(a) - statusRank(b),
-    hideable: true,
-    cell: (i) => <StatusBadge status={reviewStatus(i)} team={i.team} />,
-  },
-]
+    {
+      id: "rating",
+      label: "Rating",
+      width: "w-12",
+      srOnly: true,
+      hideable: true,
+      cell: (i) => <RatingMark rating={i.rating} />,
+    },
+    {
+      id: "question",
+      label: "Question and feedback",
+      cell: (i, { onOpen, unread }) => (
+        <div className="flex min-w-0 flex-col gap-1">
+          <div className="flex min-w-0 items-center gap-2">
+            {unread && (
+              <span
+                aria-hidden
+                className="bg-primary size-2 shrink-0 rounded-full"
+              />
+            )}
+            <button
+              type="button"
+              title={i.question}
+              className={cn(
+                "truncate text-left outline-none focus-visible:underline",
+                unread ? "font-semibold" : "font-normal",
+              )}
+              onClick={(e) => {
+                e.stopPropagation()
+                onOpen(i.id)
+              }}
+            >
+              {unread && <span className="sr-only">Unread: </span>}
+              {i.question}
+            </button>
+          </div>
+          <span className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs">
+            {i.reason && <span className="shrink-0">{REASONS[i.reason]}</span>}
+            {gaveNoReason(i) && <span className="shrink-0">{NO_REASON}</span>}
+            {i.comment && (
+              <>
+                {i.rating === "down" && <span aria-hidden>·</span>}
+                <MessageSquareTextIcon
+                  className="size-3.5 shrink-0"
+                  aria-label="Comment"
+                />
+                <span className="truncate" title={i.comment}>
+                  {i.comment}
+                </span>
+              </>
+            )}
+            {i.rating === "up" && !i.comment && <span>No comment</span>}
+          </span>
+        </div>
+      ),
+    },
+    {
+      id: "dept",
+      label: "Department",
+      width: "w-56",
+      sortLabels: ["A to Z", "Z to A"],
+      compare: (a, b) => text(shortDept(deptOf(a)), shortDept(deptOf(b))),
+      hideable: true,
+      cell: (i) => {
+        const dept = deptOf(i)
+        return (
+          <span
+            title={dept}
+            className={cn("block truncate", dept === NO_SOURCE && "text-bad")}
+          >
+            {shortDept(dept)}
+          </span>
+        )
+      },
+    },
+    {
+      id: "channel",
+      label: "Channel",
+      width: "w-36",
+      sortLabels: ["A to Z", "Z to A"],
+      compare: (a, b) =>
+        text(CHANNELS[a.channel].label, CHANNELS[b.channel].label),
+      hideable: true,
+      cell: (i) => <ChannelTag channel={i.channel} />,
+    },
+    {
+      id: "lang",
+      label: "Language",
+      width: "w-24",
+      sortLabels: ["A to Z", "Z to A"],
+      compare: (a, b) => text(LANGS[a.lang], LANGS[b.lang]),
+      hideable: true,
+      cell: (i) => LANGS[i.lang],
+    },
+    {
+      id: "status",
+      label: "Status",
+      width: "w-44",
+      headClass: "pr-6",
+      cellClass: "pr-6",
+      sortLabels: ["To review first", "Closed first"],
+      compare: (a, b) => statusRank(a) - statusRank(b),
+      hideable: true,
+      cell: (i) => <StatusBadge status={reviewStatus(i)} team={i.team} />,
+    },
+  ] satisfies Column[] as Column[]
+).filter((c) => REVIEW || c.id !== "status")
 
 /** A header that opens a menu to sort or hide, as tablecn does. */
 function ColumnHeader({
@@ -509,10 +513,7 @@ export function Queue({
       "question",
       "question_en",
       "comment",
-      "status",
-      "flagged_for",
-      "cause",
-      "review_note",
+      ...(REVIEW ? ["status", "flagged_for", "cause", "review_note"] : []),
       "assistant_version",
     ]
     const esc = (v: unknown) => `"${String(v ?? "").replaceAll('"', '""')}"`
@@ -529,11 +530,15 @@ export function Queue({
         i.question,
         i.questionEn,
         i.comment,
-        reviewStatus(i) ? STATUSES[i.status] : "",
-        // A team picked but not yet flagged is not "flagged for"
-        i.team && i.status !== "new" ? TEAMS[i.team] : "",
-        i.cause,
-        i.reviewNote,
+        ...(REVIEW
+          ? [
+              reviewStatus(i) ? STATUSES[i.status] : "",
+              // A team picked but not yet flagged is not "flagged for"
+              i.team && i.status !== "new" ? TEAMS[i.team] : "",
+              i.cause,
+              i.reviewNote,
+            ]
+          : []),
         i.assistantVersion,
       ]
         .map(esc)
@@ -626,24 +631,26 @@ export function Queue({
             { value: NO_SOURCE, label: NO_SOURCE },
           ]}
         />
-        <FilterSelect
-          label="Status"
-          value={filters.status}
-          onChange={(status) => set({ status })}
-          options={[
-            ...(Object.keys(STATUSES) as Status[]).flatMap((s) => [
-              { value: s, label: STATUSES[s] },
-              // Each team's own list sits under Flagged
-              ...(s === "flagged"
-                ? (Object.keys(TEAMS) as Team[]).map((t) => ({
-                    value: `flagged:${t}` as const,
-                    label: `Flagged: ${TEAMS[t]}`,
-                  }))
-                : []),
-            ]),
-            { value: "all", label: "Any status" },
-          ]}
-        />
+        {REVIEW && (
+          <FilterSelect
+            label="Status"
+            value={filters.status}
+            onChange={(status) => set({ status })}
+            options={[
+              ...(Object.keys(STATUSES) as Status[]).flatMap((s) => [
+                { value: s, label: STATUSES[s] },
+                // Each team's own list sits under Flagged
+                ...(s === "flagged"
+                  ? (Object.keys(TEAMS) as Team[]).map((t) => ({
+                      value: `flagged:${t}` as const,
+                      label: `Flagged: ${TEAMS[t]}`,
+                    }))
+                  : []),
+              ]),
+              { value: "all", label: "Any status" },
+            ]}
+          />
+        )}
         <label className="flex h-8 items-center gap-2 px-1 text-sm">
           <Checkbox
             checked={filters.hasComment}

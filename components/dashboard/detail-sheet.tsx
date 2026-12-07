@@ -56,6 +56,7 @@ import {
   reviewStatus,
   StatusBadge,
 } from "./shared"
+import { REVIEW } from "@/lib/features"
 
 function Section({
   title,
@@ -256,7 +257,7 @@ export function DetailSheet({
                 </span>
               </>
             )}
-            <StatusBadge status={status} team={item.team} />
+            {REVIEW && <StatusBadge status={status} team={item.team} />}
           </div>
           <SheetTitle className="sr-only">Feedback {item.id}</SheetTitle>
           <SheetDescription>
@@ -409,151 +410,163 @@ export function DetailSheet({
             </p>
           </Section>
 
-          <Separator />
+          {/* Review is parked: see lib/features.ts */}
+          {REVIEW && (
+            <>
+              <Separator />
 
-          <Section title="Review">
-            {notAnIssue ? (
-              <p className="text-sm">
-                Closed as not an issue. Reopen it to flag it for a team.
-              </p>
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="flex flex-col gap-1.5 text-sm">
-                  <span className="text-muted-foreground text-xs">
-                    {undecided
-                      ? down
-                        ? "Team to flag for"
-                        : "Team, if it needs a fix"
-                      : "Flagged for"}
-                  </span>
-                  <Select
-                    items={(Object.keys(TEAMS) as Team[]).map((t) => ({
-                      value: t,
-                      label: TEAMS[t],
-                    }))}
-                    value={team ?? null}
-                    onValueChange={(v) => v && pickTeam(v as Team)}
-                    disabled={status === "fixed" || status === "no-action"}
-                  >
-                    <SelectTrigger
-                      ref={teamRef}
-                      className="w-full"
-                      aria-invalid={teamError || undefined}
-                      aria-describedby={teamError ? "review-error" : undefined}
-                    >
-                      <SelectValue placeholder="Select a team" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {(Object.keys(TEAMS) as Team[]).map((t) => (
-                          <SelectItem key={t} value={t}>
-                            {TEAMS[t]}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </label>
-                <label className="flex flex-col gap-1.5 text-sm">
-                  <span className="text-muted-foreground text-xs">
-                    What went wrong
-                  </span>
-                  <Select
-                    items={causes.map((c) => ({ value: c, label: CAUSES[c] }))}
-                    value={cause ?? null}
-                    onValueChange={(v) =>
-                      v && onUpdate(item.id, { cause: v as Cause })
-                    }
-                    disabled={
-                      !team || status === "fixed" || status === "no-action"
-                    }
-                  >
-                    <SelectTrigger
-                      ref={causeRef}
-                      className="w-full"
-                      aria-invalid={causeError || undefined}
-                      aria-describedby={causeError ? "review-error" : undefined}
-                    >
-                      <SelectValue
-                        placeholder={
-                          team ? "Select a cause" : "Pick a team first"
+              <Section title="Review">
+                {notAnIssue ? (
+                  <p className="text-sm">
+                    Closed as not an issue. Reopen it to flag it for a team.
+                  </p>
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="flex flex-col gap-1.5 text-sm">
+                      <span className="text-muted-foreground text-xs">
+                        {undecided
+                          ? down
+                            ? "Team to flag for"
+                            : "Team, if it needs a fix"
+                          : "Flagged for"}
+                      </span>
+                      <Select
+                        items={(Object.keys(TEAMS) as Team[]).map((t) => ({
+                          value: t,
+                          label: TEAMS[t],
+                        }))}
+                        value={team ?? null}
+                        onValueChange={(v) => v && pickTeam(v as Team)}
+                        disabled={status === "fixed" || status === "no-action"}
+                      >
+                        <SelectTrigger
+                          ref={teamRef}
+                          className="w-full"
+                          aria-invalid={teamError || undefined}
+                          aria-describedby={
+                            teamError ? "review-error" : undefined
+                          }
+                        >
+                          <SelectValue placeholder="Select a team" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            {(Object.keys(TEAMS) as Team[]).map((t) => (
+                              <SelectItem key={t} value={t}>
+                                {TEAMS[t]}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </label>
+                    <label className="flex flex-col gap-1.5 text-sm">
+                      <span className="text-muted-foreground text-xs">
+                        What went wrong
+                      </span>
+                      <Select
+                        items={causes.map((c) => ({
+                          value: c,
+                          label: CAUSES[c],
+                        }))}
+                        value={cause ?? null}
+                        onValueChange={(v) =>
+                          v && onUpdate(item.id, { cause: v as Cause })
                         }
-                      />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {causes.map((c) => (
-                          <SelectItem key={c} value={c}>
-                            {CAUSES[c]}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </label>
-              </div>
-            )}
-            {(causeError || teamError) && (
-              <p
-                id="review-error"
-                role="alert"
-                className="text-destructive text-sm font-medium"
-              >
-                {teamError
-                  ? "Select the team that should look into this."
-                  : `Select what went wrong for the ${team ? TEAMS[team] : "team"}.`}
-              </p>
-            )}
-            {status === "flagged" && !cause && !causeError && (
-              <p className="text-sm font-medium">
-                Moved to the {team ? TEAMS[team] : "other team"}. Select what
-                went wrong from its list.
-              </p>
-            )}
-            {!notAnIssue && (
-              <p className="text-muted-foreground text-xs">
-                {undecided && team && cause
-                  ? `Flagging adds this to the ${TEAMS[team]}\u2019s list and lets them know.`
-                  : undecided && down
-                    ? "Pick the team that owns the fix, then what went wrong. If nothing needs fixing, choose No fix needed: it needs no team."
-                    : "The citizen\u2019s reason says what they felt. The cause says what actually went wrong."}
-              </p>
-            )}
-            {item.cause === "other" && !item.reviewNote && (
-              <p className="text-muted-foreground text-xs">
-                You picked Other. Say what went wrong in the note, so the list
-                of causes can grow if the same thing keeps coming up.
-              </p>
-            )}
-            <ReviewNote
-              key={item.id}
-              value={item.reviewNote ?? ""}
-              onSave={(reviewNote) =>
-                onUpdate(item.id, { reviewNote: reviewNote || undefined })
-              }
-            />
-            {item.status === "flagged" && (
-              <label className="flex flex-col gap-1.5 text-sm">
-                <span className="text-muted-foreground text-xs">
-                  What changed (optional)
-                </span>
-                <Input
-                  value={note}
-                  maxLength={300}
-                  onChange={(e) =>
-                    setFixNote({ id: item.id, text: e.target.value })
+                        disabled={
+                          !team || status === "fixed" || status === "no-action"
+                        }
+                      >
+                        <SelectTrigger
+                          ref={causeRef}
+                          className="w-full"
+                          aria-invalid={causeError || undefined}
+                          aria-describedby={
+                            causeError ? "review-error" : undefined
+                          }
+                        >
+                          <SelectValue
+                            placeholder={
+                              team ? "Select a cause" : "Pick a team first"
+                            }
+                          />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            {causes.map((c) => (
+                              <SelectItem key={c} value={c}>
+                                {CAUSES[c]}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    </label>
+                  </div>
+                )}
+                {(causeError || teamError) && (
+                  <p
+                    id="review-error"
+                    role="alert"
+                    className="text-destructive text-sm font-medium"
+                  >
+                    {teamError
+                      ? "Select the team that should look into this."
+                      : `Select what went wrong for the ${team ? TEAMS[team] : "team"}.`}
+                  </p>
+                )}
+                {status === "flagged" && !cause && !causeError && (
+                  <p className="text-sm font-medium">
+                    Moved to the {team ? TEAMS[team] : "other team"}. Select
+                    what went wrong from its list.
+                  </p>
+                )}
+                {!notAnIssue && (
+                  <p className="text-muted-foreground text-xs">
+                    {undecided && team && cause
+                      ? `Flagging adds this to the ${TEAMS[team]}\u2019s list and lets them know.`
+                      : undecided && down
+                        ? "Pick the team that owns the fix, then what went wrong. If nothing needs fixing, choose No fix needed: it needs no team."
+                        : "The citizen\u2019s reason says what they felt. The cause says what actually went wrong."}
+                  </p>
+                )}
+                {item.cause === "other" && !item.reviewNote && (
+                  <p className="text-muted-foreground text-xs">
+                    You picked Other. Say what went wrong in the note, so the
+                    list of causes can grow if the same thing keeps coming up.
+                  </p>
+                )}
+                <ReviewNote
+                  key={item.id}
+                  value={item.reviewNote ?? ""}
+                  onSave={(reviewNote) =>
+                    onUpdate(item.id, { reviewNote: reviewNote || undefined })
                   }
-                  placeholder="For example, fees updated on the passport page"
                 />
-                <span className="text-muted-foreground text-xs">
-                  Saved with Mark as fixed. Check the answer is right before you
-                  mark it.
-                </span>
-              </label>
-            )}
-          </Section>
+                {item.status === "flagged" && (
+                  <label className="flex flex-col gap-1.5 text-sm">
+                    <span className="text-muted-foreground text-xs">
+                      What changed (optional)
+                    </span>
+                    <Input
+                      value={note}
+                      maxLength={300}
+                      onChange={(e) =>
+                        setFixNote({ id: item.id, text: e.target.value })
+                      }
+                      placeholder="For example, fees updated on the passport page"
+                    />
+                    <span className="text-muted-foreground text-xs">
+                      Saved with Mark as fixed. Check the answer is right before
+                      you mark it.
+                    </span>
+                  </label>
+                )}
+              </Section>
+            </>
+          )}
 
-          {item.history && item.history.length > 0 && (
+          {REVIEW && item.history && item.history.length > 0 && (
             <Section title="History">
               <ol className="flex flex-col gap-2.5">
                 {[...item.history].reverse().map((h, n) => (
@@ -593,30 +606,34 @@ export function DetailSheet({
           >
             Mark as unread
           </Button>
-          {undecided && (
+          {REVIEW && (
             <>
-              {down && (
-                <Button variant="outline" onClick={noFix}>
-                  No fix needed
+              {undecided && (
+                <>
+                  {down && (
+                    <Button variant="outline" onClick={noFix}>
+                      No fix needed
+                    </Button>
+                  )}
+                  <Button variant={down ? "default" : "outline"} onClick={flag}>
+                    {team ? `Flag for ${TEAMS[team]}` : "Flag for a team"}
+                  </Button>
+                </>
+              )}
+              {status === "flagged" && (
+                <>
+                  <Button variant="outline" onClick={noFix}>
+                    No fix needed
+                  </Button>
+                  <Button onClick={markFixed}>Mark as fixed</Button>
+                </>
+              )}
+              {(status === "fixed" || status === "no-action") && (
+                <Button variant="outline" onClick={reopen}>
+                  Reopen
                 </Button>
               )}
-              <Button variant={down ? "default" : "outline"} onClick={flag}>
-                {team ? `Flag for ${TEAMS[team]}` : "Flag for a team"}
-              </Button>
             </>
-          )}
-          {status === "flagged" && (
-            <>
-              <Button variant="outline" onClick={noFix}>
-                No fix needed
-              </Button>
-              <Button onClick={markFixed}>Mark as fixed</Button>
-            </>
-          )}
-          {(status === "fixed" || status === "no-action") && (
-            <Button variant="outline" onClick={reopen}>
-              Reopen
-            </Button>
           )}
         </SheetFooter>
       </SheetContent>

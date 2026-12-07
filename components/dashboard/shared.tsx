@@ -22,6 +22,7 @@ import {
   type Team,
   TODAY,
 } from "@/lib/data"
+import { REVIEW } from "@/lib/features"
 
 export const pct = (n: number, d: number) =>
   d === 0 ? "–" : `${Math.round((n / d) * 100)}%`
@@ -42,7 +43,8 @@ export const reviewStatus = (i: FeedbackItem): Status | null =>
 
 /** Sample data: not-helpful items from the last 3 days start unread. */
 export const startsUnread = (i: FeedbackItem) =>
-  isOpen(i) && TODAY.getTime() - new Date(i.createdAt).getTime() <= 3 * 86400000
+  (REVIEW ? isOpen(i) : i.rating === "down") &&
+  TODAY.getTime() - new Date(i.createdAt).getTime() <= 3 * 86400000
 
 export function formatDate(iso: string, withTime = false) {
   const d = new Date(iso)
