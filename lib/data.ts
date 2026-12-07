@@ -367,6 +367,8 @@ export interface FeedbackItem {
   earlier?: { question: string; answer: string }[]
   status: Status
   cause?: Cause
+  /** The reviewer's own note. Goes with the item if it is sent on. */
+  reviewNote?: string
   replaced?: { from: Rating; at: string }
   assistantVersion: string
   appVersion: string

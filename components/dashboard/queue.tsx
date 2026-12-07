@@ -492,6 +492,7 @@ export function Queue({
       "comment",
       "status",
       "cause",
+      "review_note",
       "assistant_version",
     ]
     const esc = (v: unknown) => `"${String(v ?? "").replaceAll('"', '""')}"`
@@ -510,6 +511,7 @@ export function Queue({
         i.comment,
         STATUSES[i.status],
         i.cause,
+        i.reviewNote,
         i.assistantVersion,
       ]
         .map(esc)

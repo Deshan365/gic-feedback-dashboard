@@ -12,6 +12,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
+import { Textarea } from "@/components/ui/textarea"
 import {
   Select,
   SelectContent,
@@ -81,6 +82,56 @@ function Meta({
     <div className="flex flex-col gap-0.5">
       <dt className="text-muted-foreground text-xs">{label}</dt>
       <dd className="text-sm">{children}</dd>
+    </div>
+  )
+}
+
+/** Kept locally while typing and saved when the field loses focus. */
+function ReviewNote({
+  value,
+  onSave,
+  sendable,
+}: {
+  value: string
+  onSave: (v: string) => void
+  sendable: boolean
+}) {
+  const [draft, setDraft] = React.useState(value)
+  const id = React.useId()
+  // Closing the panel straight from the field skips the blur, so save on close too
+  const latest = React.useRef({ draft, value, onSave })
+  React.useEffect(() => {
+    latest.current = { draft, value, onSave }
+  })
+  React.useEffect(
+    () => () => {
+      const { draft, value, onSave } = latest.current
+      if (draft.trim() !== value) onSave(draft.trim())
+    },
+    [],
+  )
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-muted-foreground text-xs">
+        Note (optional)
+      </label>
+      <Textarea
+        id={id}
+        value={draft}
+        maxLength={1000}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => {
+          if (draft.trim() !== value) onSave(draft.trim())
+        }}
+        placeholder="What you found, or what the department should change"
+        aria-describedby={`${id}-hint`}
+      />
+      <p id={`${id}-hint`} className="text-muted-foreground text-xs">
+        {sendable
+          ? "Other reviewers see this, and it goes with the item if you send it to the department."
+          : "Other reviewers see this."}{" "}
+        Do not include the citizen&apos;s personal details.
+      </p>
     </div>
   )
 }
@@ -343,6 +394,14 @@ export function DetailSheet({
               The citizen&apos;s reason says what they felt. The cause says what
               actually went wrong, so fixes go to the right team.
             </p>
+            <ReviewNote
+              key={item.id}
+              value={item.reviewNote ?? ""}
+              onSave={(reviewNote) =>
+                onUpdate(item.id, { reviewNote: reviewNote || undefined })
+              }
+              sendable={item.rating === "down" && dept !== NO_SOURCE}
+            />
             {dept === NO_SOURCE && item.rating === "down" && (
               <p className="text-muted-foreground text-xs">
                 The answer cited no source, so there is no department to send
