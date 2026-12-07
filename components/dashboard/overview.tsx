@@ -97,7 +97,6 @@ export function Overview({
   onOpenQueue: OpenQueue
 }) {
   const answers = volume.reduce((s, v) => s + v.answers, 0)
-  const rated = items.length
   const down = items.filter(isDown)
   const open = items.filter(isOpen)
   const before = (n: (list: FeedbackItem[]) => string): [string, string][] =>
@@ -134,7 +133,7 @@ export function Overview({
             <Stat
               label="Not-helpful ratings"
               value={fmt(down.length)}
-              hint={`${pct(down.length, rated)} of ${fmt(rated)} ratings`}
+              hint="Answers citizens marked not helpful"
             >
               <InfoText>
                 Answers marked not helpful. Counted as soon as they come in,
@@ -143,10 +142,7 @@ export function Overview({
               <InfoRows
                 rows={[
                   ...reasonRows(down),
-                  ...before((p) => {
-                    const d = p.filter(isDown).length
-                    return `${fmt(d)} (${pct(d, p.length)})`
-                  }),
+                  ...before((p) => fmt(p.filter(isDown).length)),
                 ]}
               />
             </Stat>
